@@ -1,0 +1,310 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --bg-dark: #0a0e1a;
+  --bg-panel: rgba(12, 18, 35, 0.85);
+  --border: rgba(255, 255, 255, 0.08);
+  --accent: #f97316;
+  --accent-glow: rgba(249, 115, 22, 0.4);
+  --accent2: #fb923c;
+  --text-primary: #f1f5f9;
+  --text-secondary: #94a3b8;
+  --text-muted: #475569;
+  --success: #22d3ee;
+  --pin-red: #ef4444;
+  --pin-glow: rgba(239, 68, 68, 0.5);
+}
+
+html, body, #root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background: var(--bg-dark);
+  color: var(--text-primary);
+}
+
+/* ── App Layout ──────────────────────────────── */
+.app-wrapper {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Top Bar ─────────────────────────────────── */
+.top-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 24px;
+  background: var(--bg-panel);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border);
+}
+
+.top-bar__logo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.top-bar__logo svg {
+  color: var(--accent);
+}
+
+.top-bar__title {
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  background: linear-gradient(135deg, #fff 0%, var(--accent2) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.top-bar__subtitle {
+  font-size: 0.7rem;
+  font-weight: 400;
+  color: var(--text-muted);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.top-bar__status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.75rem;
+  color: var(--success);
+  font-weight: 500;
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success);
+  animation: pulse-dot 2s infinite;
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.4; transform: scale(0.8); }
+}
+
+/* ── Map Container ───────────────────────────── */
+.map-container {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* ── Info Panel ──────────────────────────────── */
+.info-panel {
+  position: absolute;
+  bottom: 32px;
+  left: 24px;
+  z-index: 10;
+  width: 300px;
+  background: var(--bg-panel);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255,255,255,0.03);
+  animation: slide-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(24px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.info-panel__header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.pin-icon-small {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--pin-red), #c2410c);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 0 16px var(--pin-glow);
+}
+
+.info-panel__title {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.info-panel__location {
+  font-size: 0.7rem;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  font-weight: 500;
+  margin-top: 2px;
+}
+
+.info-panel__divider {
+  height: 1px;
+  background: var(--border);
+  margin: 12px 0;
+}
+
+.coord-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 6px 0;
+}
+
+.coord-row__label {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-weight: 500;
+}
+
+.coord-row__value {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.info-panel__tag {
+  margin-top: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.68rem;
+  color: var(--success);
+  background: rgba(34, 211, 238, 0.08);
+  border: 1px solid rgba(34, 211, 238, 0.18);
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+/* ── Custom Map Pin ──────────────────────────── */
+.custom-pin {
+  position: relative;
+  width: 36px;
+  height: 44px;
+  cursor: pointer;
+  transform: translate(-50%, -100%);
+}
+
+.pin-body {
+  width: 36px;
+  height: 36px;
+  border-radius: 50% 50% 50% 0;
+  background: linear-gradient(135deg, #ef4444, #c2410c);
+  transform: rotate(-45deg);
+  box-shadow: 0 4px 20px var(--pin-glow), 0 0 0 3px rgba(239,68,68,0.2);
+  position: relative;
+  animation: pin-drop 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes pin-drop {
+  from { transform: rotate(-45deg) translateY(-20px); opacity: 0; }
+  to   { transform: rotate(-45deg) translateY(0); opacity: 1; }
+}
+
+.pin-body::after {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  border-radius: 50%;
+  background: white;
+  opacity: 0.9;
+}
+
+.pin-pulse {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -70%);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 2px solid var(--pin-red);
+  opacity: 0;
+  animation: pin-pulse 2.5s ease-out infinite;
+}
+
+.pin-pulse-2 {
+  animation-delay: 0.8s;
+}
+
+@keyframes pin-pulse {
+  0%   { transform: translate(-50%, -70%) scale(0.5); opacity: 0.8; }
+  100% { transform: translate(-50%, -70%) scale(2.5); opacity: 0; }
+}
+
+.pin-shadow {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 10px;
+  height: 4px;
+  background: rgba(0,0,0,0.35);
+  border-radius: 50%;
+  filter: blur(2px);
+}
+
+/* ── MapLibre overrides ──────────────────────── */
+.maplibregl-ctrl-group {
+  background: var(--bg-panel) !important;
+  backdrop-filter: blur(20px) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 10px !important;
+  overflow: hidden;
+}
+
+.maplibregl-ctrl-group button {
+  color: var(--text-secondary) !important;
+  background: transparent !important;
+}
+
+.maplibregl-ctrl-group button:hover {
+  background: rgba(255,255,255,0.06) !important;
+  color: var(--text-primary) !important;
+}
+
+.maplibregl-ctrl-attrib {
+  background: var(--bg-panel) !important;
+  backdrop-filter: blur(12px) !important;
+  color: var(--text-muted) !important;
+  border-radius: 8px !important;
+  font-size: 10px !important;
+}
