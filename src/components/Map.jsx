@@ -1,33 +1,69 @@
 import { useEffect, useRef, useState } from 'react'
 import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
+import trackData from '../../AWD472-Track-Record-SC.json'
 
-// Coordinates for the pin (lat, lng)
-const PIN_LAT = 24.86374523727699
-const PIN_LNG = 67.06372540985093
+// ── Route Data Processing ─────────────────────────────────────────────────────
+// Filter to a single day: Feb 14, 2026 — has the most sightings
+const ROUTE_DATE = '2026-02-14'
 
-// The offline map CDN URL — change this if your server runs on a different IP
-// If using Vite proxy as configured, keep this empty so requests route through Vite.
-const CDN_BASE = ''
+function buildRoute() {
+    const all = trackData.data ?? []
+    const dayPoints = all
+        .filter(entry => {
+            const t = entry.passTime
+            if (!t) return false
+            const { latitude, longitude } = entry.crossing ?? {}
+            if (!latitude || !longitude) return false
+            return t.startsWith(ROUTE_DATE)
+        })
+        .map(entry => ({
+            lng: parseFloat(entry.crossing.longitude),
+            lat: parseFloat(entry.crossing.latitude),
+            time: new Date(entry.passTime),
+            name: entry.crossing.name ?? 'Unknown',
+            direction: entry.directionName ?? '',
+        }))
+        .sort((a, b) => a.time - b.time)
 
-function createPinElement() {
-    const wrapper = document.createElement('div')
-    wrapper.className = 'custom-pin'
-
-    wrapper.innerHTML = `
-    <div class="pin-pulse"></div>
-    <div class="pin-pulse pin-pulse-2"></div>
-    <div class="pin-body"></div>
-    <div class="pin-shadow"></div>
-  `
-    return wrapper
+    // Deduplicate consecutive identical locations
+    return dayPoints.filter(
+        (pt, i) => i === 0 || pt.name !== dayPoints[i - 1].name
+    )
 }
 
-export default function Map({ onMapLoad }) {
+const ROUTE_POINTS = buildRoute()
+const ROUTE_COORDS = ROUTE_POINTS.map(p => [p.lng, p.lat])
+const ROUTE_CENTER = ROUTE_COORDS.length
+    ? ROUTE_COORDS[Math.floor(ROUTE_COORDS.length / 2)]
+    : [67.064, 24.864]
+
+// ── Pin / Marker helpers ──────────────────────────────────────────────────────
+function createCheckpointEl(index, isFirst, isLast) {
+    const el = document.createElement('div')
+    el.className = 'checkpoint-marker'
+    el.style.cssText = `
+    width: 24px; height: 24px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 700; font-family: Inter, sans-serif;
+    color: #fff; cursor: pointer; position: relative;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+    border: 2px solid rgba(255,255,255,0.3);
+    ${isFirst
+            ? 'background: linear-gradient(135deg,#22c55e,#16a34a); width:30px;height:30px;font-size:11px;border:2px solid #86efac;'
+            : isLast
+                ? 'background: linear-gradient(135deg,#ef4444,#b91c1c); width:30px;height:30px;font-size:11px;border:2px solid #fca5a5;'
+                : 'background: linear-gradient(135deg,#10b981,#059669);'}
+  `
+    el.textContent = isFirst ? '▶' : isLast ? '■' : String(index)
+    return el
+}
+
+// ── Map component ─────────────────────────────────────────────────────────────
+export default function Map({ onRouteStats }) {
     const containerRef = useRef(null)
     const mapRef = useRef(null)
-    const markerRef = useRef(null)
-    const [loaded, setLoaded] = useState(false)
+    const markersRef = useRef([])
     const [error, setError] = useState(null)
 
     useEffect(() => {
@@ -48,19 +84,12 @@ export default function Map({ onMapLoad }) {
                 },
             },
             layers: [
-                // Background
                 { id: 'background', type: 'background', paint: { 'background-color': '#0d1326' } },
-
-                // Water
                 { id: 'water', type: 'fill', source: 'pk', 'source-layer': 'water', paint: { 'fill-color': '#0ea5e9', 'fill-opacity': 0.15 } },
                 { id: 'waterway', type: 'line', source: 'pk', 'source-layer': 'waterway', paint: { 'line-color': '#0ea5e9', 'line-width': 1, 'line-opacity': 0.3 } },
-
-                // Land cover
                 { id: 'landcover', type: 'fill', source: 'pk', 'source-layer': 'landcover', paint: { 'fill-color': '#111827', 'fill-opacity': 0.5 } },
                 { id: 'landuse', type: 'fill', source: 'pk', 'source-layer': 'landuse', paint: { 'fill-color': '#1f2937', 'fill-opacity': 0.5 } },
                 { id: 'park', type: 'fill', source: 'pk', 'source-layer': 'park', paint: { 'fill-color': '#064e3b', 'fill-opacity': 0.3 } },
-
-                // Boundaries
                 {
                     id: 'boundary-country', type: 'line', source: 'pk', 'source-layer': 'boundary', filter: ['==', 'admin_level', 2],
                     paint: { 'line-color': '#475569', 'line-width': 1.5, 'line-dasharray': [4, 2] },
@@ -69,83 +98,46 @@ export default function Map({ onMapLoad }) {
                     id: 'boundary-province', type: 'line', source: 'pk', 'source-layer': 'boundary', filter: ['==', 'admin_level', 4],
                     minzoom: 5, paint: { 'line-color': '#334155', 'line-width': 0.8, 'line-dasharray': [3, 3] },
                 },
-
-                // Buildings
                 {
                     id: 'building', type: 'fill', source: 'pk', 'source-layer': 'building',
                     minzoom: 13, paint: { 'fill-color': '#334155', 'fill-outline-color': '#1e293b' },
                 },
-
-                // Roads — minor
                 {
                     id: 'road-minor', type: 'line', source: 'pk', 'source-layer': 'transportation',
-                    filter: ['in', 'class', 'minor', 'path', 'track', 'service'],
-                    minzoom: 11,
+                    filter: ['in', 'class', 'minor', 'path', 'track', 'service'], minzoom: 11,
                     paint: { 'line-color': '#334155', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 0.5, 16, 2], 'line-opacity': 0.5 },
                 },
-
-                // Roads — secondary/tertiary
                 {
                     id: 'road-secondary', type: 'line', source: 'pk', 'source-layer': 'transportation',
                     filter: ['in', 'class', 'secondary', 'tertiary'],
-                    paint: {
-                        'line-color': '#475569', 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 0.5, 14, 2, 18, 6],
-                        'line-opacity': ['interpolate', ['linear'], ['zoom'], 7, 0, 8, 0.8],
-                    },
+                    paint: { 'line-color': '#475569', 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 0.5, 14, 2, 18, 6], 'line-opacity': ['interpolate', ['linear'], ['zoom'], 7, 0, 8, 0.8] },
                 },
-
-                // Roads — primary
                 {
                     id: 'road-primary', type: 'line', source: 'pk', 'source-layer': 'transportation',
                     filter: ['==', 'class', 'primary'],
                     paint: { 'line-color': '#64748b', 'line-width': ['interpolate', ['linear'], ['zoom'], 6, 0.5, 14, 3, 18, 8] },
                 },
-
-                // Roads — motorway / trunk
                 {
                     id: 'road-motorway', type: 'line', source: 'pk', 'source-layer': 'transportation',
                     filter: ['in', 'class', 'motorway', 'trunk'],
                     paint: { 'line-color': '#f97316', 'line-width': ['interpolate', ['linear'], ['zoom'], 5, 0.8, 10, 2.5, 14, 5], 'line-opacity': 0.7 },
                 },
-
-                // City labels
                 {
                     id: 'label-city', type: 'symbol', source: 'pk', 'source-layer': 'place',
-                    filter: ['in', 'class', 'city', 'capital'],
-                    minzoom: 3,
-                    layout: {
-                        'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']],
-                        'text-font': ['Open Sans Bold'],
-                        'text-size': ['interpolate', ['linear'], ['zoom'], 4, 11, 8, 15, 12, 18],
-                        'text-anchor': 'center', 'text-max-width': 8, 'text-offset': [0, 0.2],
-                    },
+                    filter: ['in', 'class', 'city', 'capital'], minzoom: 3,
+                    layout: { 'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']], 'text-font': ['Open Sans Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 4, 11, 8, 15, 12, 18], 'text-anchor': 'center', 'text-max-width': 8, 'text-offset': [0, 0.2] },
                     paint: { 'text-color': '#f1f5f9', 'text-halo-color': '#020617', 'text-halo-width': 2 },
                 },
-
-                // Town / village labels
                 {
                     id: 'label-town', type: 'symbol', source: 'pk', 'source-layer': 'place',
-                    filter: ['in', 'class', 'town', 'village', 'suburb'],
-                    minzoom: 7,
-                    layout: {
-                        'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']],
-                        'text-font': ['Open Sans Regular'],
-                        'text-size': ['interpolate', ['linear'], ['zoom'], 7, 9, 12, 13],
-                        'text-anchor': 'center', 'text-max-width': 7,
-                    },
+                    filter: ['in', 'class', 'town', 'village', 'suburb'], minzoom: 7,
+                    layout: { 'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']], 'text-font': ['Open Sans Regular'], 'text-size': ['interpolate', ['linear'], ['zoom'], 7, 9, 12, 13], 'text-anchor': 'center', 'text-max-width': 7 },
                     paint: { 'text-color': '#cbd5e1', 'text-halo-color': '#020617', 'text-halo-width': 1.5 },
                 },
-
-                // Road name labels
                 {
                     id: 'label-road', type: 'symbol', source: 'pk', 'source-layer': 'transportation_name',
-                    filter: ['in', 'class', 'primary', 'motorway', 'trunk', 'secondary'],
-                    minzoom: 10,
-                    layout: {
-                        'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']],
-                        'text-font': ['Open Sans Regular'],
-                        'text-size': 11, 'symbol-placement': 'line', 'text-max-angle': 30,
-                    },
+                    filter: ['in', 'class', 'primary', 'motorway', 'trunk', 'secondary'], minzoom: 10,
+                    layout: { 'text-field': ['coalesce', ['get', 'name:en'], ['get', 'name']], 'text-font': ['Open Sans Regular'], 'text-size': 11, 'symbol-placement': 'line', 'text-max-angle': 30 },
                     paint: { 'text-color': '#94a3b8', 'text-halo-color': '#0f172a', 'text-halo-width': 1.5 },
                 },
             ],
@@ -154,36 +146,117 @@ export default function Map({ onMapLoad }) {
         const map = new maplibregl.Map({
             container: containerRef.current,
             style: mapStyle,
-            center: [PIN_LNG, PIN_LAT],
-            zoom: 14,
+            center: ROUTE_CENTER,
+            zoom: 13,
             attributionControl: false,
         })
 
         mapRef.current = map
 
-        // Navigation controls (zoom / compass)
-        map.addControl(
-            new maplibregl.NavigationControl({ showCompass: true }),
-            'top-right'
-        )
-
-        // Attribution
-        map.addControl(
-            new maplibregl.AttributionControl({ compact: true }),
-            'bottom-right'
-        )
+        map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right')
+        map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right')
 
         map.on('load', () => {
-            setLoaded(true)
-            if (onMapLoad) onMapLoad(map)
+            // ── Fit map to the entire route ────────────────────────────────────────
+            if (ROUTE_COORDS.length > 1) {
+                const lngs = ROUTE_COORDS.map(c => c[0])
+                const lats = ROUTE_COORDS.map(c => c[1])
+                map.fitBounds(
+                    [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]],
+                    { padding: 80, maxZoom: 14, duration: 1200 }
+                )
+            }
 
-            // Add the custom animated pin marker
-            const el = createPinElement()
-            const marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
-                .setLngLat([PIN_LNG, PIN_LAT])
-                .addTo(map)
+            // ── Route line — outer glow ────────────────────────────────────────────
+            map.addSource('route', {
+                type: 'geojson',
+                data: {
+                    type: 'Feature',
+                    geometry: { type: 'LineString', coordinates: ROUTE_COORDS },
+                },
+            })
 
-            markerRef.current = marker
+            // Glow / halo under the route line
+            map.addLayer({
+                id: 'route-glow',
+                type: 'line',
+                source: 'route',
+                layout: { 'line-cap': 'round', 'line-join': 'round' },
+                paint: {
+                    'line-color': '#4ade80',
+                    'line-width': 10,
+                    'line-opacity': 0.15,
+                    'line-blur': 4,
+                },
+            })
+
+            // Main green route line
+            map.addLayer({
+                id: 'route-line',
+                type: 'line',
+                source: 'route',
+                layout: { 'line-cap': 'round', 'line-join': 'round' },
+                paint: {
+                    'line-color': '#22c55e',
+                    'line-width': 3.5,
+                    'line-opacity': 0.9,
+                },
+            })
+
+            // Animated dashed overlay to give motion feel
+            map.addLayer({
+                id: 'route-dash',
+                type: 'line',
+                source: 'route',
+                layout: { 'line-cap': 'butt', 'line-join': 'round' },
+                paint: {
+                    'line-color': '#86efac',
+                    'line-width': 1.5,
+                    'line-opacity': 0.6,
+                    'line-dasharray': [4, 6],
+                },
+            })
+
+            // ── Checkpoint markers with popups ─────────────────────────────────────
+            ROUTE_POINTS.forEach((pt, i) => {
+                const isFirst = i === 0
+                const isLast = i === ROUTE_POINTS.length - 1
+                const el = createCheckpointEl(i + 1, isFirst, isLast)
+
+                const timeStr = pt.time.toLocaleTimeString('en-PK', { hour: '2-digit', minute: '2-digit', hour12: true })
+
+                const popup = new maplibregl.Popup({
+                    offset: 18,
+                    closeButton: false,
+                    className: 'route-popup',
+                }).setHTML(`
+          <div style="font-family:Inter,sans-serif;padding:2px 0;">
+            <div style="font-size:11px;font-weight:700;color:#22c55e;letter-spacing:0.05em;text-transform:uppercase;margin-bottom:4px;">
+              Stop ${i + 1}${isFirst ? ' — START' : isLast ? ' — END' : ''}
+            </div>
+            <div style="font-size:13px;font-weight:600;color:#f1f5f9;margin-bottom:3px;">${pt.name}</div>
+            <div style="font-size:11px;color:#94a3b8;">${timeStr}</div>
+            ${pt.direction ? `<div style="font-size:10px;color:#475569;margin-top:2px;">${pt.direction}</div>` : ''}
+          </div>
+        `)
+
+                const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
+                    .setLngLat([pt.lng, pt.lat])
+                    .setPopup(popup)
+                    .addTo(map)
+
+                markersRef.current.push(marker)
+            })
+
+            // Send route stats up to parent
+            if (onRouteStats) {
+                onRouteStats({
+                    date: ROUTE_DATE,
+                    count: ROUTE_POINTS.length,
+                    first: ROUTE_POINTS[0],
+                    last: ROUTE_POINTS[ROUTE_POINTS.length - 1],
+                })
+            }
         })
 
         map.on('error', (e) => {
@@ -192,7 +265,8 @@ export default function Map({ onMapLoad }) {
         })
 
         return () => {
-            markerRef.current?.remove()
+            markersRef.current.forEach(m => m.remove())
+            markersRef.current = []
             map.remove()
             mapRef.current = null
         }
@@ -203,16 +277,9 @@ export default function Map({ onMapLoad }) {
             <div ref={containerRef} className="map-container" />
             {error && (
                 <div style={{
-                    position: 'absolute',
-                    inset: 0,
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    background: 'rgba(10,14,26,0.95)',
-                    zIndex: 20,
-                    gap: 16,
-                    padding: 32
+                    position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column',
+                    alignItems: 'center', justifyContent: 'center',
+                    background: 'rgba(10,14,26,0.95)', zIndex: 20, gap: 16, padding: 32,
                 }}>
                     <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#ef4444" strokeWidth="1.5">
                         <circle cx="12" cy="12" r="10" /><line x1="12" y1="8" x2="12" y2="12" /><line x1="12" y1="16" x2="12.01" y2="16" />

@@ -1,6 +1,8 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
   margin: 0;
   padding: 0;
@@ -21,7 +23,9 @@
   --pin-glow: rgba(239, 68, 68, 0.5);
 }
 
-html, body, #root {
+html,
+body,
+#root {
   width: 100%;
   height: 100%;
   overflow: hidden;
@@ -102,8 +106,17 @@ html, body, #root {
 }
 
 @keyframes pulse-dot {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.4; transform: scale(0.8); }
+
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.4;
+    transform: scale(0.8);
+  }
 }
 
 /* ── Map Container ───────────────────────────── */
@@ -127,13 +140,20 @@ html, body, #root {
   border: 1px solid var(--border);
   border-radius: 16px;
   padding: 20px;
-  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255,255,255,0.03);
+  box-shadow: 0 8px 40px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.03);
   animation: slide-up 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes slide-up {
-  from { opacity: 0; transform: translateY(24px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .info-panel__header {
@@ -229,14 +249,21 @@ html, body, #root {
   border-radius: 50% 50% 50% 0;
   background: linear-gradient(135deg, #ef4444, #c2410c);
   transform: rotate(-45deg);
-  box-shadow: 0 4px 20px var(--pin-glow), 0 0 0 3px rgba(239,68,68,0.2);
+  box-shadow: 0 4px 20px var(--pin-glow), 0 0 0 3px rgba(239, 68, 68, 0.2);
   position: relative;
   animation: pin-drop 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes pin-drop {
-  from { transform: rotate(-45deg) translateY(-20px); opacity: 0; }
-  to   { transform: rotate(-45deg) translateY(0); opacity: 1; }
+  from {
+    transform: rotate(-45deg) translateY(-20px);
+    opacity: 0;
+  }
+
+  to {
+    transform: rotate(-45deg) translateY(0);
+    opacity: 1;
+  }
 }
 
 .pin-body::after {
@@ -266,8 +293,15 @@ html, body, #root {
 }
 
 @keyframes pin-pulse {
-  0%   { transform: translate(-50%, -70%) scale(0.5); opacity: 0.8; }
-  100% { transform: translate(-50%, -70%) scale(2.5); opacity: 0; }
+  0% {
+    transform: translate(-50%, -70%) scale(0.5);
+    opacity: 0.8;
+  }
+
+  100% {
+    transform: translate(-50%, -70%) scale(2.5);
+    opacity: 0;
+  }
 }
 
 .pin-shadow {
@@ -277,7 +311,7 @@ html, body, #root {
   transform: translateX(-50%);
   width: 10px;
   height: 4px;
-  background: rgba(0,0,0,0.35);
+  background: rgba(0, 0, 0, 0.35);
   border-radius: 50%;
   filter: blur(2px);
 }
@@ -297,7 +331,7 @@ html, body, #root {
 }
 
 .maplibregl-ctrl-group button:hover {
-  background: rgba(255,255,255,0.06) !important;
+  background: rgba(255, 255, 255, 0.06) !important;
   color: var(--text-primary) !important;
 }
 
@@ -307,4 +341,44 @@ html, body, #root {
   color: var(--text-muted) !important;
   border-radius: 8px !important;
   font-size: 10px !important;
+}
+
+/* ── Route Popup ─────────────────────────────── */
+.route-popup .maplibregl-popup-content {
+  background: rgba(12, 18, 35, 0.95) !important;
+  backdrop-filter: blur(20px) !important;
+  border: 1px solid rgba(34, 197, 94, 0.2) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(255, 255, 255, 0.03) !important;
+  padding: 10px 14px !important;
+  color: #f1f5f9 !important;
+  min-width: 180px !important;
+}
+
+.route-popup .maplibregl-popup-tip {
+  border-top-color: rgba(12, 18, 35, 0.95) !important;
+  border-bottom-color: rgba(12, 18, 35, 0.95) !important;
+}
+
+/* ── Checkpoint Marker ───────────────────────── */
+.checkpoint-marker {
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+  animation: marker-pop 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.checkpoint-marker:hover {
+  transform: scale(1.25) !important;
+  box-shadow: 0 0 16px rgba(34, 197, 94, 0.6) !important;
+}
+
+@keyframes marker-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
