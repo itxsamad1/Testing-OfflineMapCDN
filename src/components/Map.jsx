@@ -4,8 +4,8 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import trackData from '../../AWD472-Track-Record-SC.json'
 
 // ── Route Data Processing ─────────────────────────────────────────────────────
-// Filter to a single day: Feb 14, 2026 — has the most sightings
-const ROUTE_DATE = '2026-02-14'
+// Filter to a single day: Feb 7, 2026 — has the most sightings (16 checkpoints)
+const ROUTE_DATE = '2026-02-07'
 
 function buildRoute() {
     const all = trackData.data ?? []
@@ -37,6 +37,36 @@ const ROUTE_COORDS = ROUTE_POINTS.map(p => [p.lng, p.lat])
 const ROUTE_CENTER = ROUTE_COORDS.length
     ? ROUTE_COORDS[Math.floor(ROUTE_COORDS.length / 2)]
     : [67.064, 24.864]
+
+// ── Road-snapped route via local offline CDN server ───────────────────────────
+// Requires: run PREPROCESS-ROUTING.bat inside OfflineMap/ first.
+// Falls back to straight crow-fly lines if the route endpoint isn't ready.
+async function fetchRoadRoute(coords) {
+    if (coords.length < 2) return coords
+
+    const waypoints = coords.map(([lng, lat]) => `${lng},${lat}`).join(';')
+
+    console.log(`📡 Asking Node proxy for route with ${coords.length} waypoints via POST...`);
+
+    try {
+        const res = await fetch("/route", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ waypoints }),
+            signal: AbortSignal.timeout(15000)
+        })
+        if (!res.ok) throw new Error(`Route API responded with status: ${res.status}`)
+
+        const json = await res.json()
+        if (!json.routing || !json.coordinates) throw new Error('Routing not ready or missing coordinates field')
+
+        console.log(`✅ Success! Node proxy returned ${json.coordinates.length} snapped coordinate points.`);
+        return json.coordinates
+    } catch (err) {
+        console.error('❌ Routing fallback to straight lines. The fetch failed with error:', err)
+        return coords
+    }
+}
 
 // ── Pin / Marker helpers ──────────────────────────────────────────────────────
 function createCheckpointEl(index, isFirst, isLast) {
@@ -156,7 +186,7 @@ export default function Map({ onRouteStats }) {
         map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'top-right')
         map.addControl(new maplibregl.AttributionControl({ compact: true }), 'bottom-right')
 
-        map.on('load', () => {
+        map.on('load', async () => {
             // ── Fit map to the entire route ────────────────────────────────────────
             if (ROUTE_COORDS.length > 1) {
                 const lngs = ROUTE_COORDS.map(c => c[0])
@@ -167,12 +197,16 @@ export default function Map({ onRouteStats }) {
                 )
             }
 
+            // ── Fetch road-snapped route from GraphHopper ─────────────────────────
+            const snappedCoords = await fetchRoadRoute(ROUTE_COORDS)
+            console.log(`🗺️ Drawing route with ${snappedCoords.length} points (was ${ROUTE_COORDS.length} raw checkpoints)`)
+
             // ── Route line — outer glow ────────────────────────────────────────────
             map.addSource('route', {
                 type: 'geojson',
                 data: {
                     type: 'Feature',
-                    geometry: { type: 'LineString', coordinates: ROUTE_COORDS },
+                    geometry: { type: 'LineString', coordinates: snappedCoords },
                 },
             })
 
@@ -217,7 +251,7 @@ export default function Map({ onRouteStats }) {
                 },
             })
 
-            // ── Checkpoint markers with popups ─────────────────────────────────────
+            // ── Checkpoint markers with hover popups ──────────────────────────────
             ROUTE_POINTS.forEach((pt, i) => {
                 const isFirst = i === 0
                 const isLast = i === ROUTE_POINTS.length - 1
@@ -228,6 +262,7 @@ export default function Map({ onRouteStats }) {
                 const popup = new maplibregl.Popup({
                     offset: 18,
                     closeButton: false,
+                    closeOnClick: false,
                     className: 'route-popup',
                 }).setHTML(`
           <div style="font-family:Inter,sans-serif;padding:2px 0;">
@@ -242,8 +277,15 @@ export default function Map({ onRouteStats }) {
 
                 const marker = new maplibregl.Marker({ element: el, anchor: 'center' })
                     .setLngLat([pt.lng, pt.lat])
-                    .setPopup(popup)
                     .addTo(map)
+
+                // Show popup on hover, hide on mouse leave
+                el.addEventListener('mouseenter', () => {
+                    popup.setLngLat([pt.lng, pt.lat]).addTo(map)
+                })
+                el.addEventListener('mouseleave', () => {
+                    popup.remove()
+                })
 
                 markersRef.current.push(marker)
             })

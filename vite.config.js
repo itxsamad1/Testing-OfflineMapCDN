@@ -9,7 +9,8 @@ export default defineConfig({
       '/style.json': 'http://localhost:3000',
       '/tiles': 'http://localhost:3000',
       '/fonts': 'http://localhost:3000',
-      '/sprites': 'http://localhost:3000'
+      '/sprites': 'http://localhost:3000',
+      '/route': 'http://localhost:3000'
     }
   }
 })

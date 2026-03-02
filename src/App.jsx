@@ -6,26 +6,6 @@ export default function App() {
 
   return (
     <div className="app-wrapper">
-      {/* ── Top navigation bar ── */}
-      <header className="top-bar">
-        <div className="top-bar__logo">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
-            stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <circle cx="12" cy="12" r="10" />
-            <line x1="2" y1="12" x2="22" y2="12" />
-            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
-          </svg>
-          <div>
-            <div className="top-bar__title">Pakistan Offline Map</div>
-            <div className="top-bar__subtitle">Vehicle Tracker · AWD-472</div>
-          </div>
-        </div>
-
-        <div className="top-bar__status">
-          <span className="status-dot" />
-          Offline CDN · localhost:3000
-        </div>
-      </header>
 
       {/* ── Full-screen map ── */}
       <Map onRouteStats={setRouteStats} />
